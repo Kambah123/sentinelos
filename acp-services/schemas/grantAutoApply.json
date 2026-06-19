@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinelos.acp/schemas/grantAutoApply.json",
+  "title": "SentinelOS ACP Service - Automated Grant Application",
+  "description": "Researches active grant opportunities across Gitcoin, Giveth, Octant, and other Web3 grant platforms. Auto-fills applications with project details and submits them via platform APIs or on-chain smart contracts. Tracks application status and returns confirmation receipts.",
+  "type": "object",
+  "properties": {
+    "service": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "const": "grantAutoApply",
+          "description": "Unique service identifier within the ACP registry."
+        },
+        "version": {
+          "const": "1.0.0",
+          "description": "Semantic version of the service implementation."
+        },
+        "provider": {
+          "const": "SentinelOS",
+          "description": "Service provider name."
+        }
+      },
+      "required": ["name", "version", "provider"]
+    },
+    "pricing": {
+      "type": "object",
+      "properties": {
+        "currency": {
+          "const": "USDC",
+          "description": "Settlement currency on Base (6 decimals)."
+        },
+        "amount": {
+          "const": "15.00",
+          "description": "Flat fee per batch of grant applications (up to 5 applications). Pricing rationale: $5 covers API costs and anti-sybil verification; $5 covers application drafting, personalization, and on-chain submission gas; $5 premium for platform research and matching algorithm. Additional applications beyond 5 are $2.50 each.",
+          "type": "string"
+        },
+        "settlementChain": {
+          "const": "base",
+          "description": "Payment settled on Base mainnet."
+        }
+      },
+      "required": ["currency", "amount", "settlementChain"]
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "projectDescription": {
+          "type": "string",
+          "description": "Detailed description of the project seeking grant funding. Should include purpose, technology stack, team background, roadmap, and funding goals. Minimum 100 characters.",
+          "minLength": 100,
+          "maxLength": 5000
+        },
+        "walletAddress": {
+          "type": "string",
+          "description": "Ethereum wallet address that will receive grant funds and sign applications.",
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "targetGrantCategories": {
+          "type": "array",
+          "description": "Categories of grants to target. The service matches these against active grant rounds.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "publicGoods",
+              "openSource",
+              "defi",
+              "nft",
+              "gaming",
+              "infrastructure",
+              "education",
+              "climate",
+              "community",
+              "research",
+              "zeroKnowledge",
+              "layer2",
+              "daoTooling",
+              "security"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 5
+        },
+        "projectLinks": {
+          "type": "object",
+          "description": "Relevant project links for grant applications.",
+          "properties": {
+            "github": { "type": "string", "format": "uri" },
+            "website": { "type": "string", "format": "uri" },
+            "twitter": { "type": "string" },
+            "docs": { "type": "string", "format": "uri" },
+            "demo": { "type": "string", "format": "uri" }
+          }
+        },
+        "fundingGoal": {
+          "type": "number",
+          "description": "Total funding goal in USD.",
+          "minimum": 1000,
+          "maximum": 10000000
+        },
+        "maxApplications": {
+          "type": "number",
+          "description": "Maximum number of grant applications to submit in this batch. Default 5, max 10.",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 5
+        },
+        "previousGrants": {
+          "type": "array",
+          "description": "Previously received grants to disclose in applications.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "grantName": { "type": "string" },
+              "amount": { "type": "number" },
+              "date": { "type": "string", "format": "date" }
+            },
+            "required": ["grantName", "amount"]
+          }
+        }
+      },
+      "required": ["projectDescription", "walletAddress", "targetGrantCategories"]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "applicationsSubmitted": {
+          "type": "number",
+          "description": "Total number of grant applications successfully submitted."
+        },
+        "confirmations": {
+          "type": "array",
+          "description": "Detailed confirmation for each submitted application.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "grantName": {
+                "type": "string",
+                "description": "Name of the grant program."
+              },
+              "platform": {
+                "type": "string",
+                "description": "Platform through which the grant was submitted.",
+                "enum": ["gitcoin", "giveth", "octant", "rocket", "arbitrumFoundation", "optimismFoundation", "directContract"]
+              },
+              "txHash": {
+                "type": "string",
+                "description": "Transaction hash or application reference ID.",
+                "pattern": "^0x[a-fA-F0-9]{64}$"
+              },
+              "status": {
+                "type": "string",
+                "description": "Current status of the application.",
+                "enum": ["submitted", "pendingReview", "approved", "rejected", "onChainConfirmed"]
+              },
+              "requestedAmount": {
+                "type": "number",
+                "description": "Amount requested from this grant in USD."
+              },
+              "submittedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 timestamp of submission."
+              }
+            },
+            "required": ["grantName", "platform", "txHash", "status"]
+          }
+        },
+        "totalRequested": {
+          "type": "number",
+          "description": "Sum of all requested amounts across submitted applications (USD)."
+        },
+        "grantsSkipped": {
+          "type": "number",
+          "description": "Number of matching grants that were skipped (e.g., deadline passed, eligibility mismatch)."
+        },
+        "skippedReasons": {
+          "type": "array",
+          "description": "Reasons for skipping matched grants.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "grantName": { "type": "string" },
+              "reason": { "type": "string" }
+            }
+          }
+        },
+        "matchingScore": {
+          "type": "number",
+          "description": "Average relevance score (0-100) of submitted applications based on category matching.",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "batchTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO 8601 timestamp of batch completion."
+        }
+      },
+      "required": ["applicationsSubmitted", "confirmations", "totalRequested"]
+    }
+  },
+  "required": ["service", "pricing", "input", "output"],
+  "examples": [
+    {
+      "summary": "Open-source L2 infrastructure project applies to 4 grants",
+      "input": {
+        "projectDescription": "SentinelOS is an open-source operating system for autonomous AI agents in Web3. It provides secure execution environments, cross-chain message passing, MCP tool integration, and ACP commerce protocols. Built with Rust and TypeScript, it enables agents to safely manage wallets, execute DeFi strategies, and interact with smart contracts across EVM chains. Seeking funding for security audits, developer tooling, and cross-chain expansion.",
+        "walletAddress": "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEbD",
+        "targetGrantCategories": ["openSource", "infrastructure", "layer2", "daoTooling"],
+        "projectLinks": {
+          "github": "https://github.com/sentinelos/sentinelos",
+          "website": "https://sentinelos.dev",
+          "twitter": "@SentinelOS",
+          "docs": "https://docs.sentinelos.dev"
+        },
+        "fundingGoal": 250000,
+        "maxApplications": 5
+      },
+      "output": {
+        "applicationsSubmitted": 4,
+        "confirmations": [
+          {
+            "grantName": "Optimism Retro Funding Round 6",
+            "platform": "optimismFoundation",
+            "txHash": "0x1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b",
+            "status": "submitted",
+            "requestedAmount": 75000,
+            "submittedAt": "2025-01-15T10:22:15Z"
+          },
+          {
+            "grantName": "Gitcoin Grants 23 - Infrastructure",
+            "platform": "gitcoin",
+            "txHash": "0x2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c",
+            "status": "onChainConfirmed",
+            "requestedAmount": 50000,
+            "submittedAt": "2025-01-15T10:24:42Z"
+          },
+          {
+            "grantName": "Arbitrum DAO Grant - Developer tooling",
+            "platform": "arbitrumFoundation",
+            "txHash": "0x3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d",
+            "status": "submitted",
+            "requestedAmount": 80000,
+            "submittedAt": "2025-01-15T10:28:07Z"
+          },
+          {
+            "grantName": "Octant Epoch 6 - Public Goods",
+            "platform": "octant",
+            "txHash": "0x4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e",
+            "status": "pendingReview",
+            "requestedAmount": 45000,
+            "submittedAt": "2025-01-15T10:31:19Z"
+          }
+        ],
+        "totalRequested": 250000,
+        "grantsSkipped": 2,
+        "skippedReasons": [
+          { "grantName": "Giveth QF Round", "reason": "Application deadline passed 3 days ago" },
+          { "grantName": "Rocket Pool Grants", "reason": "Project category mismatch - only Ethereum staking projects eligible" }
+        ],
+        "matchingScore": 87.5,
+        "batchTimestamp": "2025-01-15T10:31:25Z"
+      }
+    },
+    {
+      "summary": "Climate-focused DeFi project applies to 2 grants",
+      "input": {
+        "projectDescription": "GreenVault is a regenerative DeFi protocol that tokenizes carbon credit yields on-chain. By combining real-world carbon offset data with automated yield strategies, we create sustainable DeFi products that fund climate projects. Our smart contracts are audited and deployed on Base and Optimism.",
+        "walletAddress": "0x8a9bC7dE5f4a3B2c1D0e9F8a7B6c5D4e3F2a1B0c",
+        "targetGrantCategories": ["climate", "defi", "publicGoods"],
+        "projectLinks": {
+          "github": "https://github.com/greenvault/protocol",
+          "website": "https://greenvault.finance",
+          "docs": "https://docs.greenvault.finance"
+        },
+        "fundingGoal": 120000,
+        "maxApplications": 3
+      },
+      "output": {
+        "applicationsSubmitted": 2,
+        "confirmations": [
+          {
+            "grantName": "Giveth Climate QF Round",
+            "platform": "giveth",
+            "txHash": "0x5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f",
+            "status": "onChainConfirmed",
+            "requestedAmount": 50000,
+            "submittedAt": "2025-01-15T14:15:33Z"
+          },
+          {
+            "grantName": "Octant Epoch 6 - Climate",
+            "platform": "octant",
+            "txHash": "0x6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a",
+            "status": "submitted",
+            "requestedAmount": 70000,
+            "submittedAt": "2025-01-15T14:18:47Z"
+          }
+        ],
+        "totalRequested": 120000,
+        "grantsSkipped": 3,
+        "skippedReasons": [
+          { "grantName": "Optimism Retro Funding", "reason": "Not yet deployed on Optimism" },
+          { "grantName": "Gitcoin Grants 23", "reason": "Round ended 2 weeks ago" },
+          { "grantName": "Arbitrum DAO Grant", "reason": "Minimum funding goal exceeds project ask" }
+        ],
+        "matchingScore": 72.0,
+        "batchTimestamp": "2025-01-15T14:18:52Z"
+      }
+    },
+    {
+      "summary": "Zero-knowledge research project — no matching grants found",
+      "input": {
+        "projectDescription": "ZK-Prove is a research initiative building novel zero-knowledge proof systems for private DeFi transactions. Our work focuses on recursive SNARKs with sub-linear verification time, enabling privacy-preserving cross-chain swaps. We need funding for cryptographic audits and academic collaboration.",
+        "walletAddress": "0xA1b2C3d4E5f6A7B8c9D0e1F2a3B4c5D6e7F8a9B0",
+        "targetGrantCategories": ["zeroKnowledge", "research"],
+        "projectLinks": {
+          "github": "https://github.com/zkprove/research",
+          "docs": "https://papers.zkprove.org"
+        },
+        "fundingGoal": 400000,
+        "maxApplications": 5
+      },
+      "output": {
+        "applicationsSubmitted": 0,
+        "confirmations": [],
+        "totalRequested": 0,
+        "grantsSkipped": 4,
+        "skippedReasons": [
+          { "grantName": "Ethereum Foundation Grant", "reason": "Application window closed" },
+          { "grantName": "ZK Sync Ecosystem Grant", "reason": "Only for projects building on ZK Sync" },
+          { "grantName": "Scroll Grants", "reason": "Minimum grant size $500K, below threshold" },
+          { "grantName": "Polygon CDK Grant", "reason": "Not accepting research-only proposals" }
+        ],
+        "matchingScore": 0,
+        "batchTimestamp": "2025-01-15T16:45:00Z"
+      }
+    }
+  ]
+}

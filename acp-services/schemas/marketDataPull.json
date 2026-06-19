@@ -1,0 +1,230 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://sentinelos.ai/acp/schemas/marketDataPull.json",
+  "title": "Market Data Pull Service Schema",
+  "description": "ACP service for retrieving real-time and cached market data including price, volume, market cap, 24h change, and liquidity for cryptocurrency tokens.",
+  "type": "object",
+  "required": ["serviceName", "pricing", "inputSchema", "outputSchema"],
+  "properties": {
+    "serviceName": {
+      "type": "string",
+      "const": "marketDataPull",
+      "description": "Unique identifier for the market data service"
+    },
+    "version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Schema version following semantic versioning"
+    },
+    "pricing": {
+      "type": "object",
+      "description": "Pricing configuration per API call",
+      "required": ["usdPerCall", "pricingModel", "rationale"],
+      "properties": {
+        "usdPerCall": {
+          "type": "number",
+          "const": 0.25,
+          "description": "Cost per API call in USD - cheapest data service tier"
+        },
+        "pricingModel": {
+          "type": "string",
+          "const": "per_call",
+          "description": "Pay-per-use billing model"
+        },
+        "rationale": {
+          "type": "string",
+          "const": "Data aggregation from free public APIs (CoinGecko, DEX Screener) with caching. $0.25 covers rate-limit management, cache infrastructure, and API key rotation costs. Positioned as cheapest data service for high-frequency traders needing lightweight market snapshots."
+        }
+      }
+    },
+    "inputSchema": {
+      "type": "object",
+      "description": "Input parameters for the marketDataPull service",
+      "required": ["tokenSymbol", "fields"],
+      "properties": {
+        "tokenSymbol": {
+          "type": "string",
+          "description": "Token symbol or identifier (e.g., 'ETH', 'BTC', 'USDC')",
+          "examples": ["ETH", "BTC", "AERO"]
+        },
+        "fields": {
+          "type": "array",
+          "description": "List of data fields to retrieve",
+          "items": {
+            "type": "string",
+            "enum": ["price", "volume", "marketCap", "change24h", "liquidity"]
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "examples": [["price", "volume"], ["price", "marketCap", "change24h"]]
+        },
+        "currency": {
+          "type": "string",
+          "description": "Price currency (default: 'usd')",
+          "default": "usd",
+          "enum": ["usd", "eur", "gbp", "jpy", "btc", "eth"]
+        },
+        "includeSources": {
+          "type": "boolean",
+          "description": "Whether to include data attribution sources",
+          "default": true
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "Output structure for market data response",
+      "required": ["token", "data", "sources", "timestamp"],
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "Token symbol as requested"
+        },
+        "data": {
+          "type": "object",
+          "description": "Requested market data fields",
+          "properties": {
+            "price": {
+              "type": "number",
+              "description": "Current price in requested currency"
+            },
+            "volume": {
+              "type": "number",
+              "description": "24h trading volume in USD"
+            },
+            "marketCap": {
+              "type": "number",
+              "description": "Fully diluted market capitalization in USD"
+            },
+            "change24h": {
+              "type": "number",
+              "description": "24h price change percentage"
+            },
+            "liquidity": {
+              "type": "number",
+              "description": "Total DEX liquidity in USD"
+            }
+          },
+          "additionalProperties": false
+        },
+        "sources": {
+          "type": "array",
+          "description": "Data attribution sources",
+          "items": {
+            "type": "string"
+          }
+        },
+        "timestamp": {
+          "type": "number",
+          "description": "UNIX timestamp (ms) of data retrieval"
+        },
+        "cached": {
+          "type": "boolean",
+          "description": "Whether response was served from cache",
+          "default": false
+        },
+        "cacheAgeMs": {
+          "type": "number",
+          "description": "Age of cached data in milliseconds"
+        }
+      }
+    },
+    "errorSchema": {
+      "type": "object",
+      "description": "Error response structure",
+      "required": ["error", "code", "retryable"],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Human-readable error message"
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "INVALID_TOKEN",
+            "FIELD_NOT_AVAILABLE",
+            "RATE_LIMITED",
+            "API_ERROR",
+            "CACHE_MISS_TIMEOUT",
+            "UNKNOWN_ERROR"
+          ]
+        },
+        "retryable": {
+          "type": "boolean",
+          "description": "Whether the request can be retried"
+        },
+        "retryAfterMs": {
+          "type": "number",
+          "description": "Suggested retry delay in milliseconds"
+        }
+      }
+    },
+    "examples": {
+      "type": "array",
+      "description": "Example input/output pairs",
+      "items": {
+        "type": "object",
+        "properties": {
+          "input": { "type": "object" },
+          "output": { "type": "object" }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "input": {
+        "tokenSymbol": "ETH",
+        "fields": ["price", "volume", "marketCap", "change24h"],
+        "currency": "usd"
+      },
+      "output": {
+        "token": "ETH",
+        "data": {
+          "price": 3452.78,
+          "volume": 15234567890,
+          "marketCap": 415234567890,
+          "change24h": 2.34
+        },
+        "sources": ["coingecko"],
+        "timestamp": 1704067200000,
+        "cached": false
+      }
+    },
+    {
+      "input": {
+        "tokenSymbol": "AERO",
+        "fields": ["price", "liquidity", "volume"],
+        "currency": "usd"
+      },
+      "output": {
+        "token": "AERO",
+        "data": {
+          "price": 1.2345,
+          "volume": 45678901,
+          "liquidity": 123456789
+        },
+        "sources": ["coingecko", "dex-screener"],
+        "timestamp": 1704067200000,
+        "cached": true,
+        "cacheAgeMs": 15000
+      }
+    },
+    {
+      "input": {
+        "tokenSymbol": "BTC",
+        "fields": ["price"],
+        "currency": "usd"
+      },
+      "output": {
+        "token": "BTC",
+        "data": {
+          "price": 67234.56
+        },
+        "sources": ["coingecko"],
+        "timestamp": 1704067200000,
+        "cached": false
+      }
+    }
+  ]
+}

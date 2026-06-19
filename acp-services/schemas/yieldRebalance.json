@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinelos.io/acp/schemas/yieldRebalance.json",
+  "title": "Yield Rebalance Service",
+  "description": "ACP execution service that scans Base yield pools, calculates optimal allocation, and executes rebalancing via the YieldRouter contract. Part of the SentinelOS Agent Commerce Protocol.",
+  "type": "object",
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "serviceName": {
+          "type": "string",
+          "const": "yieldRebalance",
+          "description": "Unique identifier for this ACP service"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0",
+          "description": "Semantic version of this service schema"
+        },
+        "category": {
+          "type": "string",
+          "const": "execution",
+          "description": "Service category: execution-based (performs on-chain actions)"
+        },
+        "protocol": {
+          "type": "string",
+          "const": "Virtuals Protocol",
+          "description": "Target protocol for yield optimization"
+        },
+        "blockchain": {
+          "type": "string",
+          "const": "base",
+          "description": "Target blockchain network"
+        },
+        "pricing": {
+          "type": "object",
+          "properties": {
+            "baseFee": {
+              "type": "number",
+              "const": 5.0,
+              "description": "Base service fee in USDC"
+            },
+            "feeToken": {
+              "type": "string",
+              "const": "USDC",
+              "description": "Token used for fee payment"
+            },
+            "feeTokenAddress": {
+              "type": "string",
+              "const": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+              "description": "USDC contract address on Base"
+            },
+            "pricingModel": {
+              "type": "string",
+              "const": "fixed",
+              "description": "Fixed fee pricing model"
+            }
+          },
+          "required": ["baseFee", "feeToken", "feeTokenAddress", "pricingModel"]
+        },
+        "executionType": {
+          "type": "string",
+          "const": "on-chain",
+          "description": "Indicates this service performs blockchain transactions"
+        },
+        "riskLevel": {
+          "type": "string",
+          "const": "medium",
+          "description": "Risk assessment for this service"
+        }
+      },
+      "required": ["serviceName", "version", "category", "protocol", "blockchain", "pricing", "executionType", "riskLevel"]
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "tokenAddress": {
+          "type": "string",
+          "description": "The token address to optimize yield for",
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "minApyThreshold": {
+          "type": "number",
+          "description": "Minimum APY threshold in basis points (bps) to trigger rebalance. 100 = 1%",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "maxSlippage": {
+          "type": "number",
+          "description": "Maximum acceptable slippage in basis points (bps). 50 = 0.5%",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "userVaultAddress": {
+          "type": "string",
+          "description": "The user's vault/position address to rebalance",
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        }
+      },
+      "required": ["tokenAddress", "minApyThreshold", "maxSlippage", "userVaultAddress"]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "txHash": {
+          "type": "string",
+          "description": "Transaction hash of the rebalance execution",
+          "pattern": "^0x[a-fA-F0-9]{64}$"
+        },
+        "success": {
+          "type": "boolean",
+          "description": "Whether the rebalance was successfully executed"
+        },
+        "apyBefore": {
+          "type": "number",
+          "description": "APY of the position before rebalancing (in bps)"
+        },
+        "apyAfter": {
+          "type": "number",
+          "description": "APY of the position after rebalancing (in bps)"
+        },
+        "gasCost": {
+          "type": "string",
+          "description": "Total gas cost in wei spent on the transaction"
+        }
+      },
+      "required": ["txHash", "success", "apyBefore", "apyAfter", "gasCost"]
+    }
+  },
+  "required": ["metadata", "input", "output"]
+}

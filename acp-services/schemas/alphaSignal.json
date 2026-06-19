@@ -1,0 +1,517 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://sentinelos.ai/acp/schemas/alphaSignal.json",
+  "title": "Alpha Signal Service Schema",
+  "description": "ACP service for real-time on-chain alpha signal generation. Monitors whale movements, yield opportunities, and arbitrage signals with tiered access (free/premium).",
+  "type": "object",
+  "required": ["serviceName", "pricing", "inputSchema", "outputSchema"],
+  "properties": {
+    "serviceName": {
+      "type": "string",
+      "const": "alphaSignal",
+      "description": "Unique identifier for the alpha signal service"
+    },
+    "version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Schema version following semantic versioning"
+    },
+    "pricing": {
+      "type": "object",
+      "description": "Tiered pricing configuration",
+      "required": ["tiers", "pricingModel", "rationale"],
+      "properties": {
+        "tiers": {
+          "type": "object",
+          "description": "Available subscription tiers",
+          "required": ["free", "premium"],
+          "properties": {
+            "free": {
+              "type": "object",
+              "required": ["monthlyUsd", "dailyAlerts", "features"],
+              "properties": {
+                "monthlyUsd": {
+                  "type": "number",
+                  "const": 0,
+                  "description": "Free tier cost"
+                },
+                "dailyAlerts": {
+                  "type": "integer",
+                  "const": 3,
+                  "description": "Maximum alerts per day for free users"
+                },
+                "features": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "const": ["whale_moves", "basic_signals"]
+                }
+              }
+            },
+            "premium": {
+              "type": "object",
+              "required": ["monthlyUsd", "dailyAlerts", "features"],
+              "properties": {
+                "monthlyUsd": {
+                  "type": "number",
+                  "const": 20,
+                  "description": "Premium tier monthly cost in USD"
+                },
+                "dailyAlerts": {
+                  "type": "string",
+                  "const": "unlimited",
+                  "description": "Unlimited alerts for premium users"
+                },
+                "features": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "const": ["whale_moves", "yield_opps", "arb_signals", "momentum_alerts", "liquidation_warnings", "smart_money_tracking"]
+                }
+              }
+            }
+          }
+        },
+        "pricingModel": {
+          "type": "string",
+          "const": "subscription",
+          "description": "Monthly subscription billing model"
+        },
+        "rationale": {
+          "type": "string",
+          "const": "Free tier (3 alerts/day) provides basic whale monitoring as lead generation. Premium ($20/month) unlocks unlimited real-time signals across all categories: whale moves, yield opportunities, arbitrage signals, momentum alerts, and liquidation warnings. Pricing designed for active traders who monetize signal alpha."
+        }
+      }
+    },
+    "inputSchema": {
+      "type": "object",
+      "description": "Input parameters for alpha signal configuration",
+      "required": ["subscriptionTier", "alertPreferences"],
+      "properties": {
+        "subscriptionTier": {
+          "type": "string",
+          "description": "User's subscription tier",
+          "enum": ["free", "premium"]
+        },
+        "alertPreferences": {
+          "type": "array",
+          "description": "Types of alerts to receive",
+          "items": {
+            "type": "string",
+            "enum": ["whale_moves", "yield_opps", "arb_signals", "momentum_alerts", "liquidation_warnings", "smart_money_tracking"]
+          },
+          "minItems": 1
+        },
+        "deliveryChannels": {
+          "type": "array",
+          "description": "Channels for alert delivery",
+          "items": {
+            "type": "string",
+            "enum": ["telegram", "discord", "webhook", "email"]
+          },
+          "default": ["telegram"]
+        },
+        "filters": {
+          "type": "object",
+          "description": "Optional filters for signal specificity",
+          "properties": {
+            "minWhaleAmountUsd": {
+              "type": "number",
+              "description": "Minimum whale transaction size in USD",
+              "default": 100000
+            },
+            "minYieldApy": {
+              "type": "number",
+              "description": "Minimum APY to trigger yield alert",
+              "default": 10
+            },
+            "minArbProfitBps": {
+              "type": "number",
+              "description": "Minimum arbitrage profit in basis points",
+              "default": 50
+            },
+            "tokensOfInterest": {
+              "type": "array",
+              "description": "Filter to specific token addresses",
+              "items": {
+                "type": "string"
+              }
+            },
+            "excludedProtocols": {
+              "type": "array",
+              "description": "Protocols to exclude from monitoring",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "deliveryConfig": {
+          "type": "object",
+          "description": "Channel-specific delivery configuration",
+          "properties": {
+            "telegramChatId": {
+              "type": "string",
+              "description": "Telegram chat ID for delivery"
+            },
+            "discordWebhookUrl": {
+              "type": "string",
+              "description": "Discord webhook URL",
+              "format": "uri"
+            },
+            "customWebhookUrl": {
+              "type": "string",
+              "description": "Custom webhook endpoint",
+              "format": "uri"
+            }
+          }
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "Alpha signal generation response",
+      "required": ["alertsGenerated", "alerts", "deliveryStatus"],
+      "properties": {
+        "alertsGenerated": {
+          "type": "integer",
+          "description": "Number of alerts generated in this batch"
+        },
+        "alerts": {
+          "type": "array",
+          "description": "Generated alpha alerts",
+          "items": {
+            "type": "object",
+            "required": ["type", "message", "confidence", "timestamp"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Unique alert identifier"
+              },
+              "type": {
+                "type": "string",
+                "description": "Alert category",
+                "enum": ["whale_move", "yield_opp", "arb_signal", "momentum_alert", "liquidation_warning", "smart_money"]
+              },
+              "message": {
+                "type": "string",
+                "description": "Human-readable alert message"
+              },
+              "confidence": {
+                "type": "number",
+                "description": "Signal confidence score from 0 to 100",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "timestamp": {
+                "type": "number",
+                "description": "UNIX timestamp (ms) of signal detection"
+              },
+              "severity": {
+                "type": "string",
+                "description": "Alert severity",
+                "enum": ["info", "low", "medium", "high", "critical"]
+              },
+              "data": {
+                "type": "object",
+                "description": "Alert-specific structured data",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "Related token symbol"
+                  },
+                  "tokenAddress": {
+                    "type": "string",
+                    "description": "Related token contract address"
+                  },
+                  "amount": {
+                    "type": "number",
+                    "description": "Transaction or position amount in USD"
+                  },
+                  "from": {
+                    "type": "string",
+                    "description": "Source address or entity"
+                  },
+                  "to": {
+                    "type": "string",
+                    "description": "Destination address or entity"
+                  },
+                  "txHash": {
+                    "type": "string",
+                    "description": "Related transaction hash"
+                  },
+                  "apy": {
+                    "type": "number",
+                    "description": "APY for yield opportunities"
+                  },
+                  "profitBps": {
+                    "type": "number",
+                    "description": "Arbitrage profit in basis points"
+                  },
+                  "dex": {
+                    "type": "string",
+                    "description": "Relevant DEX"
+                  },
+                  "priceImpact": {
+                    "type": "number",
+                    "description": "Expected price impact"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "deliveryStatus": {
+          "type": "object",
+          "description": "Status of alert delivery to configured channels",
+          "properties": {
+            "telegram": {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "type": "boolean"
+                },
+                "delivered": {
+                  "type": "integer"
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            },
+            "discord": {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "type": "boolean"
+                },
+                "delivered": {
+                  "type": "integer"
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            },
+            "webhook": {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "type": "boolean"
+                },
+                "statusCode": {
+                  "type": "integer"
+                },
+                "error": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "tierUsage": {
+          "type": "object",
+          "description": "Current tier usage statistics",
+          "properties": {
+            "tier": {
+              "type": "string"
+            },
+            "alertsUsedToday": {
+              "type": "integer"
+            },
+            "alertsRemainingToday": {
+              "type": ["integer", "string"]
+            },
+            "resetTime": {
+              "type": "string",
+              "description": "ISO timestamp of next daily reset"
+            }
+          }
+        },
+        "timestamp": {
+          "type": "number",
+          "description": "UNIX timestamp (ms) of response generation"
+        }
+      }
+    },
+    "errorSchema": {
+      "type": "object",
+      "required": ["error", "code", "retryable"],
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "TIER_LIMIT_EXCEEDED",
+            "INVALID_DELIVERY_CONFIG",
+            "DELIVERY_FAILED",
+            "MONITOR_ERROR",
+            "RATE_LIMITED",
+            "SUBSCRIPTION_EXPIRED",
+            "UNKNOWN_ERROR"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "tierUsage": {
+          "type": "object"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "input": {
+        "subscriptionTier": "free",
+        "alertPreferences": ["whale_moves"],
+        "deliveryChannels": ["telegram"],
+        "filters": {
+          "minWhaleAmountUsd": 500000
+        }
+      },
+      "output": {
+        "alertsGenerated": 2,
+        "alerts": [
+          {
+            "id": "whale-1704067200000-1",
+            "type": "whale_move",
+            "message": "Whale 0x7a2... transferred 2,500 ETH ($8.6M) to Binance. Potential sell pressure.",
+            "confidence": 85,
+            "timestamp": 1704067200000,
+            "severity": "high",
+            "data": {
+              "token": "ETH",
+              "amount": 8600000,
+              "from": "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
+              "to": "Binance",
+              "txHash": "0xabc123..."
+            }
+          }
+        ],
+        "deliveryStatus": {
+          "telegram": {
+            "success": true,
+            "delivered": 1
+          }
+        },
+        "tierUsage": {
+          "tier": "free",
+          "alertsUsedToday": 2,
+          "alertsRemainingToday": 1,
+          "resetTime": "2024-01-01T00:00:00Z"
+        },
+        "timestamp": 1704067200000
+      }
+    },
+    {
+      "input": {
+        "subscriptionTier": "premium",
+        "alertPreferences": ["whale_moves", "yield_opps", "arb_signals"],
+        "deliveryChannels": ["telegram", "discord"],
+        "filters": {
+          "minYieldApy": 15,
+          "minArbProfitBps": 30
+        }
+      },
+      "output": {
+        "alertsGenerated": 5,
+        "alerts": [
+          {
+            "id": "yield-1704067200000-1",
+            "type": "yield_opp",
+            "message": "New Aerodrome AERO/USDC pool: 62.4% APY. TVL: $4.2M. Risk: Medium.",
+            "confidence": 78,
+            "timestamp": 1704067200000,
+            "severity": "medium",
+            "data": {
+              "token": "AERO/USDC",
+              "dex": "Aerodrome",
+              "apy": 62.4,
+              "amount": 4200000
+            }
+          },
+          {
+            "id": "arb-1704067200000-1",
+            "type": "arb_signal",
+            "message": "ETH arb opportunity: 87 bps spread between Uniswap ($3,452.12) and Aerodrome ($3,455.13). Est. profit: $291 per 1000 ETH.",
+            "confidence": 92,
+            "timestamp": 1704067200000,
+            "severity": "high",
+            "data": {
+              "token": "ETH",
+              "profitBps": 87,
+              "dex": "Uniswap V3 / Aerodrome",
+              "amount": 291
+            }
+          }
+        ],
+        "deliveryStatus": {
+          "telegram": {
+            "success": true,
+            "delivered": 5
+          },
+          "discord": {
+            "success": true,
+            "delivered": 5
+          }
+        },
+        "tierUsage": {
+          "tier": "premium",
+          "alertsUsedToday": 142,
+          "alertsRemainingToday": "unlimited",
+          "resetTime": "2024-01-01T00:00:00Z"
+        },
+        "timestamp": 1704067200000
+      }
+    },
+    {
+      "input": {
+        "subscriptionTier": "premium",
+        "alertPreferences": ["liquidation_warnings", "smart_money_tracking"],
+        "deliveryChannels": ["webhook"],
+        "filters": {
+          "tokensOfInterest": ["0x940181a94A35A4569E4529A3CDfB74e38FD98631"]
+        },
+        "deliveryConfig": {
+          "customWebhookUrl": "https://api.tradingbot.com/webhooks/alpha"
+        }
+      },
+      "output": {
+        "alertsGenerated": 1,
+        "alerts": [
+          {
+            "id": "liq-1704067200000-1",
+            "type": "liquidation_warning",
+            "message": "ALERT: Position 0x3f5... health factor dropped to 1.05 on Aave V3. $245K USDC borrow against ETH collateral at risk.",
+            "confidence": 95,
+            "timestamp": 1704067200000,
+            "severity": "critical",
+            "data": {
+              "token": "ETH",
+              "amount": 245000,
+              "from": "Aave V3",
+              "txHash": "0xdef456..."
+            }
+          }
+        ],
+        "deliveryStatus": {
+          "webhook": {
+            "success": true,
+            "statusCode": 200
+          }
+        },
+        "tierUsage": {
+          "tier": "premium",
+          "alertsUsedToday": 89,
+          "alertsRemainingToday": "unlimited"
+        },
+        "timestamp": 1704067200000
+      }
+    }
+  ]
+}

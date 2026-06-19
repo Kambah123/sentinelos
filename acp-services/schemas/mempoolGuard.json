@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinelos.io/acp/schemas/mempoolGuard.json",
+  "title": "Mempool Guard Service",
+  "description": "ACP execution service that monitors the mempool for attack patterns, provides front-run protection, and auto-exits positions to safe protocols when liquidation or attack conditions are triggered. Part of the SentinelOS Agent Commerce Protocol.",
+  "type": "object",
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "serviceName": {
+          "type": "string",
+          "const": "mempoolGuard",
+          "description": "Unique identifier for this ACP service"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0",
+          "description": "Semantic version of this service schema"
+        },
+        "category": {
+          "type": "string",
+          "const": "execution",
+          "description": "Service category: execution-based (performs on-chain actions)"
+        },
+        "protocol": {
+          "type": "string",
+          "const": "Multi-Protocol Position Guard",
+          "description": "Cross-protocol position monitoring and protection"
+        },
+        "blockchain": {
+          "type": "string",
+          "const": "base",
+          "description": "Target blockchain network"
+        },
+        "pricing": {
+          "type": "object",
+          "properties": {
+            "baseFee": {
+              "type": "number",
+              "const": 10.0,
+              "description": "Base service fee in USDC"
+            },
+            "feeToken": {
+              "type": "string",
+              "const": "USDC",
+              "description": "Token used for fee payment"
+            },
+            "feeTokenAddress": {
+              "type": "string",
+              "const": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+              "description": "USDC contract address on Base"
+            },
+            "pricingModel": {
+              "type": "string",
+              "const": "fixed",
+              "description": "Fixed fee pricing model"
+            }
+          },
+          "required": ["baseFee", "feeToken", "feeTokenAddress", "pricingModel"]
+        },
+        "executionType": {
+          "type": "string",
+          "const": "on-chain + websocket",
+          "description": "Uses on-chain transactions plus real-time mempool monitoring"
+        },
+        "riskLevel": {
+          "type": "string",
+          "const": "low",
+          "description": "Defensive service - reduces user risk"
+        },
+        "monitoringType": {
+          "type": "string",
+          "const": "real-time mempool websocket",
+          "description": "Continuous mempool monitoring via WebSocket"
+        }
+      },
+      "required": ["serviceName", "version", "category", "protocol", "blockchain", "pricing", "executionType", "riskLevel", "monitoringType"]
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "positionAddress": {
+          "type": "string",
+          "description": "The DeFi position/vault address to monitor and protect",
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "alertConditions": {
+          "type": "object",
+          "properties": {
+            "minHealthFactor": {
+              "type": "number",
+              "description": "Minimum health factor before alert is triggered. Default 1.05",
+              "minimum": 1.0,
+              "maximum": 10.0
+            },
+            "liquidationThreshold": {
+              "type": "number",
+              "description": "Health factor threshold for immediate auto-exit. Default 1.01",
+              "minimum": 1.0,
+              "maximum": 10.0
+            }
+          },
+          "required": ["minHealthFactor", "liquidationThreshold"]
+        },
+        "autoExitEnabled": {
+          "type": "boolean",
+          "description": "Whether to automatically exit the position when liquidation threshold is reached"
+        }
+      },
+      "required": ["positionAddress", "alertConditions", "autoExitEnabled"]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "alertTriggered": {
+          "type": "boolean",
+          "description": "Whether an alert condition was triggered"
+        },
+        "actionTaken": {
+          "type": "string",
+          "description": "Description of the action taken (e.g., 'auto-exit-executed', 'alert-sent', 'none')",
+          "enum": ["auto-exit-executed", "alert-sent", "front-run-protected", "none"]
+        },
+        "txHash": {
+          "type": "string",
+          "description": "Transaction hash of any protective action taken",
+          "pattern": "^0x[a-fA-F0-9]{64}$"
+        },
+        "newHealthFactor": {
+          "type": "number",
+          "description": "Health factor after any protective action"
+        }
+      },
+      "required": ["alertTriggered", "actionTaken", "txHash", "newHealthFactor"]
+    }
+  },
+  "required": ["metadata", "input", "output"]
+}

@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+@layer base {
+  :root {
+    --background: 222 47% 4%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 7%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 6%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 160 84% 39%;
+    --primary-foreground: 222 47% 4%;
+    --secondary: 217 33% 12%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 33% 12%;
+    --muted-foreground: 215 20% 55%;
+    --accent: 160 84% 39%;
+    --accent-foreground: 222 47% 4%;
+    --destructive: 350 89% 60%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217 33% 15%;
+    --input: 217 33% 15%;
+    --ring: 160 84% 39%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: "Inter", system-ui, sans-serif;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@layer utilities {
+  .text-gradient {
+    @apply bg-gradient-to-r from-emerald-400 to-teal-500 bg-clip-text text-transparent;
+  }
+
+  .glass-card {
+    @apply bg-slate-900/60 backdrop-blur-xl border border-slate-800/80;
+  }
+
+  .glow-border {
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(222 47% 4%);
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(217 33% 20%);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(217 33% 30%);
+}
+
+/* Firefox scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(217 33% 20%) hsl(222 47% 4%);
+}
+
+/* Selection */
+::selection {
+  background: hsl(160 84% 39% / 0.3);
+  color: hsl(210 40% 98%);
+}
+
+/* RainbowKit overrides for dark theme */
+[data-rk] {
+  --rk-colors-accentColor: #10b981 !important;
+  --rk-colors-accentColorForeground: #020617 !important;
+  --rk-colors-modalBackground: #0f172a !important;
+  --rk-colors-modalText: #f1f5f9 !important;
+  --rk-colors-modalTextSecondary: #94a3b8 !important;
+  --rk-colors-actionButtonBorder: rgba(255, 255, 255, 0.1) !important;
+  --rk-colors-actionButtonBackground: #1e293b !important;
+  --rk-colors-actionButtonText: #f1f5f9 !important;
+  --rk-colors-closeButtonBackground: #1e293b !important;
+  --rk-colors-closeButtonText: #94a3b8 !important;
+  --rk-colors-connectButtonBackground: #1e293b !important;
+  --rk-colors-connectButtonText: #f1f5f9 !important;
+  --rk-colors-connectButtonTextError: #fb7185 !important;
+  --rk-colors-connectButtonBackgroundError: rgba(251, 113, 133, 0.1) !important;
+  --rk-colors-error: #fb7185 !important;
+  --rk-colors-generalBorder: rgba(255, 255, 255, 0.1) !important;
+  --rk-colors-generalBorderDim: rgba(255, 255, 255, 0.05) !important;
+  --rk-colors-menuItemBackground: rgba(16, 185, 129, 0.1) !important;
+  --rk-colors-selectedOptionBorder: #10b981 !important;
+}

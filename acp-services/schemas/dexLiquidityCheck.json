@@ -1,0 +1,295 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://sentinelos.ai/acp/schemas/dexLiquidityCheck.json",
+  "title": "DEX Liquidity Check Service Schema",
+  "description": "ACP service for analyzing DEX liquidity depth across multiple decentralized exchanges. Evaluates trading pair liquidity, 24h volume, and computes an overall liquidity health score.",
+  "type": "object",
+  "required": ["serviceName", "pricing", "inputSchema", "outputSchema"],
+  "properties": {
+    "serviceName": {
+      "type": "string",
+      "const": "dexLiquidityCheck",
+      "description": "Unique identifier for the DEX liquidity check service"
+    },
+    "version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Schema version following semantic versioning"
+    },
+    "pricing": {
+      "type": "object",
+      "description": "Pricing configuration per API call",
+      "required": ["usdPerCall", "pricingModel", "rationale"],
+      "properties": {
+        "usdPerCall": {
+          "type": "number",
+          "const": 0.50,
+          "description": "Cost per API call in USD"
+        },
+        "pricingModel": {
+          "type": "string",
+          "const": "per_call",
+          "description": "Pay-per-use billing model"
+        },
+        "rationale": {
+          "type": "string",
+          "const": "Aggregates liquidity data across 6+ DEXs via DEX Screener API. $0.50 covers multi-DEX query costs, liquidity score computation, and pair ranking analysis. Essential for traders assessing slippage risk before large swaps."
+        }
+      }
+    },
+    "inputSchema": {
+      "type": "object",
+      "description": "Input parameters for the dexLiquidityCheck service",
+      "required": ["tokenAddress"],
+      "properties": {
+        "tokenAddress": {
+          "type": "string",
+          "description": "Contract address of the token to check liquidity for",
+          "pattern": "^0x[a-fA-F0-9]{40}$",
+          "examples": ["0x4200000000000000000000000000000000000006", "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"]
+        },
+        "chain": {
+          "type": "string",
+          "description": "Blockchain network to check liquidity on",
+          "default": "base",
+          "enum": ["base", "ethereum", "arbitrum", "optimism", "polygon", "bsc", "avalanche"]
+        },
+        "minLiquidityUsd": {
+          "type": "number",
+          "description": "Minimum liquidity threshold in USD to include pairs",
+          "default": 1000,
+          "minimum": 0
+        },
+        "topN": {
+          "type": "integer",
+          "description": "Number of top pairs to return",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 50
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "Output structure for DEX liquidity analysis",
+      "required": ["token", "totalLiquidityUsd", "volume24h", "topPairs", "score"],
+      "properties": {
+        "token": {
+          "type": "string",
+          "description": "Token address that was analyzed"
+        },
+        "tokenSymbol": {
+          "type": "string",
+          "description": "Token symbol if available"
+        },
+        "chain": {
+          "type": "string",
+          "description": "Blockchain network"
+        },
+        "totalLiquidityUsd": {
+          "type": "number",
+          "description": "Total liquidity across all tracked DEX pairs in USD"
+        },
+        "volume24h": {
+          "type": "number",
+          "description": "Total 24h trading volume across all pairs in USD"
+        },
+        "dexCount": {
+          "type": "integer",
+          "description": "Number of unique DEXs with liquidity"
+        },
+        "pairCount": {
+          "type": "integer",
+          "description": "Total number of trading pairs found"
+        },
+        "topPairs": {
+          "type": "array",
+          "description": "Top trading pairs by liquidity",
+          "items": {
+            "type": "object",
+            "required": ["dex", "pair", "liquidityUsd", "volume24h"],
+            "properties": {
+              "dex": {
+                "type": "string",
+                "description": "DEX name (e.g., 'Uniswap V3', 'Aerodrome')"
+              },
+              "pair": {
+                "type": "string",
+                "description": "Trading pair (e.g., 'AERO/USDC')"
+              },
+              "liquidityUsd": {
+                "type": "number",
+                "description": "Liquidity in USD"
+              },
+              "volume24h": {
+                "type": "number",
+                "description": "24h volume in USD"
+              },
+              "price": {
+                "type": "number",
+                "description": "Current price in the pair"
+              },
+              "feeTier": {
+                "type": "string",
+                "description": "Fee tier if applicable (e.g., '0.05%')"
+              },
+              "apr24h": {
+                "type": "number",
+                "description": "24h APR from fees if available"
+              }
+            }
+          }
+        },
+        "score": {
+          "type": "number",
+          "description": "Liquidity health score from 0 (illiquid) to 100 (highly liquid)",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "scoreBreakdown": {
+          "type": "object",
+          "description": "Component scores contributing to overall score",
+          "properties": {
+            "depthScore": {
+              "type": "number",
+              "description": "Score based on total liquidity depth (0-100)"
+            },
+            "volumeScore": {
+              "type": "number",
+              "description": "Score based on 24h volume (0-100)"
+            },
+            "distributionScore": {
+              "type": "number",
+              "description": "Score based on DEX distribution (0-100)"
+            }
+          }
+        },
+        "timestamp": {
+          "type": "number",
+          "description": "UNIX timestamp (ms) of data retrieval"
+        }
+      }
+    },
+    "errorSchema": {
+      "type": "object",
+      "required": ["error", "code", "retryable"],
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "INVALID_ADDRESS",
+            "UNSUPPORTED_CHAIN",
+            "NO_PAIRS_FOUND",
+            "RATE_LIMITED",
+            "API_ERROR",
+            "UNKNOWN_ERROR"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "retryAfterMs": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "input": {
+        "tokenAddress": "0x940181a94A35A4569E4529A3CDfB74e38FD98631",
+        "chain": "base",
+        "topN": 5
+      },
+      "output": {
+        "token": "0x940181a94A35A4569E4529A3CDfB74e38FD98631",
+        "tokenSymbol": "AERO",
+        "chain": "base",
+        "totalLiquidityUsd": 23456789.45,
+        "volume24h": 4567890.12,
+        "dexCount": 3,
+        "pairCount": 12,
+        "topPairs": [
+          {
+            "dex": "Aerodrome",
+            "pair": "AERO/USDC",
+            "liquidityUsd": 12345678.90,
+            "volume24h": 2345678.12,
+            "price": 1.2345,
+            "apr24h": 45.67
+          },
+          {
+            "dex": "Uniswap V3",
+            "pair": "AERO/ETH",
+            "liquidityUsd": 5678901.23,
+            "volume24h": 1234567.89,
+            "price": 1.2356,
+            "feeTier": "0.3%"
+          }
+        ],
+        "score": 78,
+        "scoreBreakdown": {
+          "depthScore": 82,
+          "volumeScore": 75,
+          "distributionScore": 77
+        },
+        "timestamp": 1704067200000
+      }
+    },
+    {
+      "input": {
+        "tokenAddress": "0x4200000000000000000000000000000000000006",
+        "chain": "base",
+        "minLiquidityUsd": 50000
+      },
+      "output": {
+        "token": "0x4200000000000000000000000000000000000006",
+        "tokenSymbol": "WETH",
+        "chain": "base",
+        "totalLiquidityUsd": 123456789.01,
+        "volume24h": 23456789.45,
+        "dexCount": 5,
+        "pairCount": 28,
+        "topPairs": [
+          {
+            "dex": "Aerodrome",
+            "pair": "ETH/USDC",
+            "liquidityUsd": 45678901.23,
+            "volume24h": 9876543.21
+          }
+        ],
+        "score": 95,
+        "timestamp": 1704067200000
+      }
+    },
+    {
+      "input": {
+        "tokenAddress": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "chain": "base",
+        "topN": 3
+      },
+      "output": {
+        "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+        "tokenSymbol": "USDC",
+        "chain": "base",
+        "totalLiquidityUsd": 567890123.45,
+        "volume24h": 345678901.23,
+        "dexCount": 4,
+        "pairCount": 35,
+        "topPairs": [
+          {
+            "dex": "Uniswap V3",
+            "pair": "ETH/USDC",
+            "liquidityUsd": 234567890.12,
+            "volume24h": 123456789.01
+          }
+        ],
+        "score": 98,
+        "timestamp": 1704067200000
+      }
+    }
+  ]
+}

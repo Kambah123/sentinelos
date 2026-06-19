@@ -1,0 +1,418 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://sentinelos.ai/acp/schemas/portfolioAudit.json",
+  "title": "Portfolio Audit Service Schema",
+  "description": "ACP service for comprehensive DeFi portfolio analysis across Base chain protocols. Audits all positions, calculates risk metrics, and provides actionable rebalancing recommendations.",
+  "type": "object",
+  "required": ["serviceName", "pricing", "inputSchema", "outputSchema"],
+  "properties": {
+    "serviceName": {
+      "type": "string",
+      "const": "portfolioAudit",
+      "description": "Unique identifier for the portfolio audit service"
+    },
+    "version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "Schema version following semantic versioning"
+    },
+    "pricing": {
+      "type": "object",
+      "description": "Pricing configuration per comprehensive audit",
+      "required": ["usdPerCall", "pricingModel", "rationale"],
+      "properties": {
+        "usdPerCall": {
+          "type": "number",
+          "const": 12.00,
+          "description": "Cost per comprehensive portfolio audit in USD"
+        },
+        "pricingModel": {
+          "type": "string",
+          "const": "per_call",
+          "description": "Pay-per-use billing model"
+        },
+        "rationale": {
+          "type": "string",
+          "const": "Full portfolio scan across 4+ Base protocols (Aave V3, Uniswap V3, Aerodrome, Morpho), risk modeling, liquidation analysis, and AI-generated rebalancing recommendations. $12.00 reflects significant RPC query costs, position valuation complexity, and computational overhead of risk scoring models. Comparable to premium portfolio analytics tools."
+        }
+      }
+    },
+    "inputSchema": {
+      "type": "object",
+      "description": "Input parameters for the portfolioAudit service",
+      "required": ["walletAddress"],
+      "properties": {
+        "walletAddress": {
+          "type": "string",
+          "description": "Wallet address to audit",
+          "pattern": "^0x[a-fA-F0-9]{40}$",
+          "examples": ["0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb"]
+        },
+        "chainId": {
+          "type": "integer",
+          "description": "Chain ID to audit on",
+          "default": 8453,
+          "enum": [8453, 1, 42161, 10, 137]
+        },
+        "protocols": {
+          "type": "array",
+          "description": "Specific protocols to include (default: all supported)",
+          "items": {
+            "type": "string",
+            "enum": ["aave", "uniswap", "aerodrome", "morpho", "all"]
+          },
+          "default": ["all"]
+        },
+        "includeNfts": {
+          "type": "boolean",
+          "description": "Include NFT valuations in audit",
+          "default": false
+        },
+        "riskThreshold": {
+          "type": "number",
+          "description": "Custom risk threshold for alerts (0-100)",
+          "default": 70,
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "Comprehensive portfolio audit report",
+      "required": ["totalValueUsd", "riskScore", "positions", "recommendations", "diversificationScore"],
+      "properties": {
+        "totalValueUsd": {
+          "type": "number",
+          "description": "Total portfolio value in USD across all positions"
+        },
+        "riskScore": {
+          "type": "number",
+          "description": "Overall portfolio risk score from 0 (safe) to 100 (high risk)",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "diversificationScore": {
+          "type": "number",
+          "description": "Diversification quality score from 0 (concentrated) to 100 (well diversified)",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "walletAddress": {
+          "type": "string",
+          "description": "Audited wallet address"
+        },
+        "chainId": {
+          "type": "integer",
+          "description": "Chain ID that was audited"
+        },
+        "positions": {
+          "type": "array",
+          "description": "All DeFi positions found",
+          "items": {
+            "type": "object",
+            "required": ["protocol", "type", "valueUsd", "asset"],
+            "properties": {
+              "protocol": {
+                "type": "string",
+                "description": "DeFi protocol name"
+              },
+              "type": {
+                "type": "string",
+                "description": "Position type",
+                "enum": ["lending", "borrowing", "liquidity", "staking", "vault", "idle"]
+              },
+              "valueUsd": {
+                "type": "number",
+                "description": "Position value in USD"
+              },
+              "asset": {
+                "type": "string",
+                "description": "Primary asset symbol or pair"
+              },
+              "details": {
+                "type": "object",
+                "description": "Protocol-specific position details"
+              },
+              "apy": {
+                "type": "number",
+                "description": "Current APY if applicable"
+              },
+              "healthFactor": {
+                "type": "number",
+                "description": "Health factor for lending/borrowing positions"
+              },
+              "liquidationRisk": {
+                "type": "string",
+                "description": "Liquidation risk level",
+                "enum": ["none", "low", "medium", "high", "critical"]
+              },
+              "impermanentLoss": {
+                "type": "number",
+                "description": "Estimated IL for LP positions"
+              }
+            }
+          }
+        },
+        "riskBreakdown": {
+          "type": "object",
+          "description": "Component risk scores",
+          "properties": {
+            "concentrationRisk": {
+              "type": "number",
+              "description": "Risk from position concentration (0-100)"
+            },
+            "liquidationRisk": {
+              "type": "number",
+              "description": "Risk of liquidation events (0-100)"
+            },
+            "protocolRisk": {
+              "type": "number",
+              "description": "Risk from protocol exposure (0-100)"
+            },
+            "marketRisk": {
+              "type": "number",
+              "description": "Market volatility risk (0-100)"
+            },
+            "impermanentLossRisk": {
+              "type": "number",
+              "description": "IL risk for LP positions (0-100)"
+            }
+          }
+        },
+        "recommendations": {
+          "type": "array",
+          "description": "AI-generated rebalancing recommendations",
+          "items": {
+            "type": "object",
+            "required": ["type", "message", "priority", "estimatedImpact"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "description": "Recommendation type",
+                "enum": ["rebalance", "hedge", "close", "increase", "diversify", "warning", "opportunity"]
+              },
+              "message": {
+                "type": "string",
+                "description": "Human-readable recommendation"
+              },
+              "priority": {
+                "type": "string",
+                "description": "Priority level",
+                "enum": ["critical", "high", "medium", "low"]
+              },
+              "position": {
+                "type": "string",
+                "description": "Affected position identifier"
+              },
+              "estimatedImpact": {
+                "type": "object",
+                "description": "Estimated impact of following recommendation",
+                "properties": {
+                  "riskReduction": {
+                    "type": "number",
+                    "description": "Estimated risk score reduction"
+                  },
+                  "valueChangeUsd": {
+                    "type": "number",
+                    "description": "Estimated value impact in USD"
+                  },
+                  "apyImprovement": {
+                    "type": "number",
+                    "description": "Estimated APY improvement"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "timestamp": {
+          "type": "number",
+          "description": "UNIX timestamp (ms) of audit completion"
+        }
+      }
+    },
+    "errorSchema": {
+      "type": "object",
+      "required": ["error", "code", "retryable"],
+      "properties": {
+        "error": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string",
+          "enum": [
+            "INVALID_WALLET",
+            "NO_POSITIONS_FOUND",
+            "RPC_ERROR",
+            "PROTOCOL_API_ERROR",
+            "RATE_LIMITED",
+            "UNKNOWN_ERROR"
+          ]
+        },
+        "retryable": {
+          "type": "boolean"
+        },
+        "retryAfterMs": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "input": {
+        "walletAddress": "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb",
+        "chainId": 8453,
+        "protocols": ["all"]
+      },
+      "output": {
+        "totalValueUsd": 145678.90,
+        "riskScore": 62,
+        "diversificationScore": 58,
+        "walletAddress": "0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb",
+        "chainId": 8453,
+        "positions": [
+          {
+            "protocol": "Aave V3",
+            "type": "lending",
+            "valueUsd": 45678.12,
+            "asset": "ETH",
+            "apy": 1.23,
+            "healthFactor": 1.85,
+            "liquidationRisk": "low"
+          },
+          {
+            "protocol": "Aerodrome",
+            "type": "liquidity",
+            "valueUsd": 67890.34,
+            "asset": "AERO/USDC",
+            "apy": 45.67,
+            "impermanentLoss": -2.34,
+            "liquidationRisk": "none"
+          },
+          {
+            "protocol": "Morpho",
+            "type": "lending",
+            "valueUsd": 32110.44,
+            "asset": "USDC",
+            "apy": 6.78,
+            "liquidationRisk": "none"
+          }
+        ],
+        "riskBreakdown": {
+          "concentrationRisk": 72,
+          "liquidationRisk": 35,
+          "protocolRisk": 45,
+          "marketRisk": 58,
+          "impermanentLossRisk": 65
+        },
+        "recommendations": [
+          {
+            "type": "warning",
+            "message": "Health factor on Aave ETH position is at 1.85. Consider adding collateral or reducing borrow to increase buffer.",
+            "priority": "high",
+            "position": "Aave V3 - ETH",
+            "estimatedImpact": {
+              "riskReduction": 15
+            }
+          },
+          {
+            "type": "diversify",
+            "message": "Portfolio is 47% concentrated in Aerodrome AERO/USDC pool. Consider diversifying across additional protocols.",
+            "priority": "medium",
+            "estimatedImpact": {
+              "riskReduction": 12,
+              "apyImprovement": 2.5
+            }
+          }
+        ],
+        "timestamp": 1704067200000
+      }
+    },
+    {
+      "input": {
+        "walletAddress": "0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B",
+        "chainId": 8453,
+        "riskThreshold": 60
+      },
+      "output": {
+        "totalValueUsd": 23456.78,
+        "riskScore": 34,
+        "diversificationScore": 72,
+        "positions": [
+          {
+            "protocol": "Uniswap V3",
+            "type": "liquidity",
+            "valueUsd": 12345.67,
+            "asset": "ETH/USDC",
+            "apy": 12.34,
+            "liquidationRisk": "none"
+          },
+          {
+            "protocol": "Aave V3",
+            "type": "lending",
+            "valueUsd": 11111.11,
+            "asset": "USDC",
+            "apy": 3.45,
+            "healthFactor": 2.56,
+            "liquidationRisk": "none"
+          }
+        ],
+        "recommendations": [
+          {
+            "type": "opportunity",
+            "message": "Morpho Blue offers 7.2% APY on USDC - 108% higher than current Aave yield.",
+            "priority": "low",
+            "estimatedImpact": {
+              "apyImprovement": 3.75,
+              "valueChangeUsd": 416.67
+            }
+          }
+        ],
+        "timestamp": 1704067200000
+      }
+    },
+    {
+      "input": {
+        "walletAddress": "0xdAC17F958D2ee523a2206206994597C13D831ec7",
+        "chainId": 8453,
+        "protocols": ["aave", "morpho"]
+      },
+      "output": {
+        "totalValueUsd": 500000.00,
+        "riskScore": 78,
+        "diversificationScore": 35,
+        "positions": [
+          {
+            "protocol": "Aave V3",
+            "type": "borrowing",
+            "valueUsd": -200000.00,
+            "asset": "USDC",
+            "healthFactor": 1.12,
+            "liquidationRisk": "critical"
+          }
+        ],
+        "riskBreakdown": {
+          "concentrationRisk": 85,
+          "liquidationRisk": 92,
+          "protocolRisk": 45,
+          "marketRisk": 70,
+          "impermanentLossRisk": 0
+        },
+        "recommendations": [
+          {
+            "type": "warning",
+            "message": "CRITICAL: Health factor at 1.12 - immediate liquidation risk. Add collateral or repay borrow immediately.",
+            "priority": "critical",
+            "position": "Aave V3 - Borrowing",
+            "estimatedImpact": {
+              "riskReduction": 45
+            }
+          }
+        ],
+        "timestamp": 1704067200000
+      }
+    }
+  ]
+}

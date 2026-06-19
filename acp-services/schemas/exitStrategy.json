@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinelos.acp/schemas/exitStrategy.json",
+  "title": "SentinelOS ACP Service - Automated Exit Strategy",
+  "description": "Monitors on-chain positions (Aave, Uniswap LP, or direct token holdings) via Chainlink Price Feeds and automatically executes stop-loss or take-profit orders when price thresholds are breached. Supports multi-position batch monitoring with configurable trigger percentages.",
+  "type": "object",
+  "properties": {
+    "service": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "const": "exitStrategy",
+          "description": "Unique service identifier within the ACP registry."
+        },
+        "version": {
+          "const": "1.0.0",
+          "description": "Semantic version of the service implementation."
+        },
+        "provider": {
+          "const": "SentinelOS",
+          "description": "Service provider name."
+        }
+      },
+      "required": ["name", "version", "provider"]
+    },
+    "pricing": {
+      "type": "object",
+      "properties": {
+        "currency": {
+          "const": "USDC",
+          "description": "Settlement currency on Base (6 decimals)."
+        },
+        "amount": {
+          "const": "3.00",
+          "description": "Flat fee per triggered exit execution. Pricing rationale: $1.50 covers gas for the swap/withdraw transaction; $1.50 covers oracle monitoring infrastructure and trigger logic computation. No charge if no trigger occurs — pay only when your exit executes.",
+          "type": "string"
+        },
+        "settlementChain": {
+          "const": "base",
+          "description": "Payment settled on Base mainnet."
+        }
+      },
+      "required": ["currency", "amount", "settlementChain"]
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "positionId": {
+          "type": "string",
+          "description": "Identifier for the position to monitor. For Uniswap V3, this is the NFT token ID (uint256). For Aave, format as 'aave:{tokenSymbol}:{onBehalfOfAddress}'. For direct holdings, format as 'holding:{tokenAddress}'.",
+          "examples": ["892341", "aave:USDC:0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb", "holding:0x4200000000000000000000000000000000000006"]
+        },
+        "stopLossPercent": {
+          "type": "number",
+          "description": "Percentage decline from entry price that triggers a stop-loss exit (1-100). E.g., 10 = sell if price drops 10% below entry.",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "takeProfitPercent": {
+          "type": "number",
+          "description": "Percentage gain from entry price that triggers a take-profit exit (10-500). E.g., 50 = sell if price rises 50% above entry.",
+          "minimum": 10,
+          "maximum": 500
+        },
+        "positionType": {
+          "type": "string",
+          "description": "Type of position being monitored.",
+          "enum": ["uniswapV3", "aaveSupply", "aaveBorrow", "directHolding", "morphoVault"]
+        },
+        "entryPrice": {
+          "type": "number",
+          "description": "The entry price in USD at which the position was opened. If omitted, the service attempts to derive it from on-chain event logs.",
+          "minimum": 0
+        },
+        "tokenAddress": {
+          "type": "string",
+          "description": "The ERC-20 token address being monitored (for price feed lookup).",
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "exitAction": {
+          "type": "string",
+          "description": "The action to execute when triggered.",
+          "enum": ["swapToUSDC", "swapToETH", "repayAndWithdraw", "withdrawOnly", "closeLP"],
+          "default": "swapToUSDC"
+        },
+        "maxGasPrice": {
+          "type": "number",
+          "description": "Maximum gas price in gwei for the exit transaction. If exceeded, the exit is queued until gas falls below this threshold.",
+          "minimum": 0.001,
+          "maximum": 1000,
+          "default": 0.5
+        }
+      },
+      "required": ["positionId", "stopLossPercent", "takeProfitPercent", "positionType", "tokenAddress"]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "triggered": {
+          "type": "boolean",
+          "description": "Whether an exit was triggered during this monitoring cycle."
+        },
+        "triggerType": {
+          "type": "string",
+          "description": "The type of trigger that fired, or 'none' if no trigger occurred.",
+          "enum": ["stopLoss", "takeProfit", "none"]
+        },
+        "txHash": {
+          "type": "string",
+          "description": "Transaction hash of the exit execution. Null if no trigger occurred.",
+          "pattern": "^0x[a-fA-F0-9]{64}$"
+        },
+        "exitPrice": {
+          "type": "number",
+          "description": "The price at which the exit was executed (in USD). 0 if not triggered."
+        },
+        "pnl": {
+          "type": "number",
+          "description": "Profit or loss from the position in USD. Negative values indicate losses. 0 if not triggered."
+        },
+        "pnlPercent": {
+          "type": "number",
+          "description": "Profit or loss as a percentage of the entry value."
+        },
+        "gasCostUsd": {
+          "type": "number",
+          "description": "Gas cost of the exit transaction in USD."
+        },
+        "monitoringCycles": {
+          "type": "number",
+          "description": "Number of monitoring cycles completed before trigger (or current cycle count if not triggered)."
+        },
+        "lastCheckedPrice": {
+          "type": "number",
+          "description": "Most recent price reading from Chainlink (USD)."
+        },
+        "triggerTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO 8601 timestamp of trigger execution. Null if not triggered."
+        }
+      },
+      "required": ["triggered", "triggerType", "txHash", "exitPrice", "pnl"]
+    }
+  },
+  "required": ["service", "pricing", "input", "output"],
+  "examples": [
+    {
+      "summary": "Stop-loss triggered on WBTC holding",
+      "input": {
+        "positionId": "holding:0x1ceA842037737C49875515BC11C658D5eB79E1Cf",
+        "stopLossPercent": 8,
+        "takeProfitPercent": 75,
+        "positionType": "directHolding",
+        "tokenAddress": "0x1ceA842037737C49875515BC11C658D5eB79E1Cf",
+        "entryPrice": 98500.00,
+        "exitAction": "swapToUSDC",
+        "maxGasPrice": 0.5
+      },
+      "output": {
+        "triggered": true,
+        "triggerType": "stopLoss",
+        "txHash": "0x2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3",
+        "exitPrice": 90550.00,
+        "pnl": -7950.00,
+        "pnlPercent": -8.07,
+        "gasCostUsd": 0.42,
+        "monitoringCycles": 1847,
+        "lastCheckedPrice": 90550.00,
+        "triggerTimestamp": "2025-01-15T03:22:11Z"
+      }
+    },
+    {
+      "summary": "Take-profit triggered on Aave supplied ETH",
+      "input": {
+        "positionId": "aave:WETH:0x742d35Cc6634C0532925a3b844Bc9e7595f0bEbD",
+        "stopLossPercent": 15,
+        "takeProfitPercent": 120,
+        "positionType": "aaveSupply",
+        "tokenAddress": "0x4200000000000000000000000000000000000006",
+        "entryPrice": 3200.00,
+        "exitAction": "withdrawOnly",
+        "maxGasPrice": 0.3
+      },
+      "output": {
+        "triggered": true,
+        "triggerType": "takeProfit",
+        "txHash": "0x9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7",
+        "exitPrice": 7040.00,
+        "pnl": 3840.00,
+        "pnlPercent": 120.00,
+        "gasCostUsd": 0.38,
+        "monitoringCycles": 5621,
+        "lastCheckedPrice": 7040.00,
+        "triggerTimestamp": "2025-01-15T11:45:33Z"
+      }
+    },
+    {
+      "summary": "No trigger — position within range",
+      "input": {
+        "positionId": "uniswapV3:48291",
+        "stopLossPercent": 20,
+        "takeProfitPercent": 200,
+        "positionType": "uniswapV3",
+        "tokenAddress": "0x4e65fE4DbA92790696d040ac24Aa414708F5c0AB",
+        "entryPrice": 1.85,
+        "exitAction": "closeLP",
+        "maxGasPrice": 0.5
+      },
+      "output": {
+        "triggered": false,
+        "triggerType": "none",
+        "txHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "exitPrice": 0,
+        "pnl": 0,
+        "pnlPercent": 0,
+        "gasCostUsd": 0,
+        "monitoringCycles": 892,
+        "lastCheckedPrice": 2.12,
+        "triggerTimestamp": ""
+      }
+    }
+  ]
+}

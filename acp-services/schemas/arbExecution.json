@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinelos.io/acp/schemas/arbExecution.json",
+  "title": "Arbitrage Execution Service",
+  "description": "ACP execution service that monitors DEX prices across Base, detects arbitrage opportunities, and executes flash loan arbitrage via the ArbitrageExecutor contract. Uses Flashbots Protect for MEV protection. Part of the SentinelOS Agent Commerce Protocol.",
+  "type": "object",
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "serviceName": {
+          "type": "string",
+          "const": "arbExecution",
+          "description": "Unique identifier for this ACP service"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0",
+          "description": "Semantic version of this service schema"
+        },
+        "category": {
+          "type": "string",
+          "const": "execution",
+          "description": "Service category: execution-based (performs on-chain actions)"
+        },
+        "protocol": {
+          "type": "string",
+          "const": "Multi-DEX Arbitrage",
+          "description": "Cross-DEX arbitrage execution"
+        },
+        "blockchain": {
+          "type": "string",
+          "const": "base",
+          "description": "Target blockchain network"
+        },
+        "pricing": {
+          "type": "object",
+          "properties": {
+            "baseFee": {
+              "type": "number",
+              "const": 25.0,
+              "description": "Base service fee in USDC"
+            },
+            "performanceFee": {
+              "type": "number",
+              "const": 0.02,
+              "description": "Performance fee as percentage of profit (2%)"
+            },
+            "feeToken": {
+              "type": "string",
+              "const": "USDC",
+              "description": "Token used for fee payment"
+            },
+            "feeTokenAddress": {
+              "type": "string",
+              "const": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+              "description": "USDC contract address on Base"
+            },
+            "pricingModel": {
+              "type": "string",
+              "const": "fixed-plus-performance",
+              "description": "Base fee plus percentage of profit"
+            },
+            "profitSplit": {
+              "type": "object",
+              "properties": {
+                "user": {
+                  "type": "number",
+                  "const": 0.88,
+                  "description": "User receives 88% of net profit"
+                },
+                "agent": {
+                  "type": "number",
+                  "const": 0.10,
+                  "description": "Agent receives 10% of net profit"
+                },
+                "burned": {
+                  "type": "number",
+                  "const": 0.02,
+                  "description": "2% of profit is burned (deflationary)"
+                }
+              },
+              "required": ["user", "agent", "burned"]
+            }
+          },
+          "required": ["baseFee", "performanceFee", "feeToken", "feeTokenAddress", "pricingModel", "profitSplit"]
+        },
+        "executionType": {
+          "type": "string",
+          "const": "on-chain",
+          "description": "Indicates this service performs blockchain transactions"
+        },
+        "riskLevel": {
+          "type": "string",
+          "const": "high",
+          "description": "High risk due to MEV exposure and flash loan complexity"
+        },
+        "mevProtection": {
+          "type": "string",
+          "const": "Flashbots Protect",
+          "description": "MEV protection mechanism used"
+        }
+      },
+      "required": ["serviceName", "version", "category", "protocol", "blockchain", "pricing", "executionType", "riskLevel", "mevProtection"]
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "sourceToken": {
+          "type": "string",
+          "description": "The source token address to arbitrage from",
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "targetToken": {
+          "type": "string",
+          "description": "The target token address to arbitrage to",
+          "pattern": "^0x[a-fA-F0-9]{40}$"
+        },
+        "minProfitUsd": {
+          "type": "number",
+          "description": "Minimum profit threshold in USD to execute arbitrage",
+          "minimum": 10
+        },
+        "maxSlippage": {
+          "type": "number",
+          "description": "Maximum acceptable slippage in basis points (bps). 50 = 0.5%",
+          "minimum": 1,
+          "maximum": 1000
+        }
+      },
+      "required": ["sourceToken", "targetToken", "minProfitUsd", "maxSlippage"]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "txHash": {
+          "type": "string",
+          "description": "Transaction hash of the arbitrage execution",
+          "pattern": "^0x[a-fA-F0-9]{64}$"
+        },
+        "success": {
+          "type": "boolean",
+          "description": "Whether the arbitrage was successfully executed"
+        },
+        "profitUsd": {
+          "type": "number",
+          "description": "Net profit realized in USD"
+        },
+        "flashAmount": {
+          "type": "string",
+          "description": "Flash loan amount used in wei"
+        },
+        "gasCost": {
+          "type": "string",
+          "description": "Total gas cost in wei"
+        },
+        "profitSplit": {
+          "type": "object",
+          "properties": {
+            "user": {
+              "type": "number",
+              "description": "User's share of profit in USD"
+            },
+            "agent": {
+              "type": "number",
+              "description": "Agent's share of profit in USD"
+            },
+            "burned": {
+              "type": "number",
+              "description": "Amount burned in USD"
+            }
+          },
+          "required": ["user", "agent", "burned"]
+        }
+      },
+      "required": ["txHash", "success", "profitUsd", "flashAmount", "gasCost", "profitSplit"]
+    }
+  },
+  "required": ["metadata", "input", "output"]
+}

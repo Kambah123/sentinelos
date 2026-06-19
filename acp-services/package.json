@@ -1,0 +1,98 @@
+{
+  "name": "@sentinelos/acp-services",
+  "version": "1.0.0",
+  "description": "SentinelOS ACP (Agent Communication Protocol) services — shared utilities, types, and blockchain integrations for agent service providers on Base.",
+  "license": "MIT",
+  "author": "SentinelOS Team",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sentinelos/acp-services.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sentinelos/acp-services/issues"
+  },
+  "homepage": "https://docs.sentinelos.dev/acp-services",
+  "keywords": [
+    "sentinelos",
+    "acp",
+    "agent",
+    "web3",
+    "blockchain",
+    "base",
+    "ethereum",
+    "viem",
+    "defi"
+  ],
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "type": "module",
+  "main": "./dist/types.js",
+  "types": "./dist/types.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/types.js",
+      "types": "./dist/types.d.ts"
+    },
+    "./types": {
+      "import": "./dist/types.js",
+      "types": "./dist/types.d.ts"
+    },
+    "./utils": {
+      "import": "./dist/utils/index.js",
+      "types": "./dist/utils/index.d.ts"
+    },
+    "./utils/config": {
+      "import": "./dist/utils/config.js",
+      "types": "./dist/utils/config.d.ts"
+    },
+    "./utils/logger": {
+      "import": "./dist/utils/logger.js",
+      "types": "./dist/utils/logger.d.ts"
+    },
+    "./utils/retry": {
+      "import": "./dist/utils/retry.js",
+      "types": "./dist/utils/retry.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc --build --force",
+    "start": "node --enable-source-maps dist/index.js",
+    "dev": "tsx watch --clear-screen=false src/index.ts",
+    "test": "NODE_ENV=test vitest run --coverage",
+    "test:watch": "NODE_ENV=test vitest watch",
+    "lint": "eslint . --ext .ts --max-warnings 0",
+    "lint:fix": "eslint . --ext .ts --fix",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist",
+    "prebuild": "npm run clean",
+    "postbuild": "echo 'Build complete. Output in dist/'"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "viem": "^2.21.0",
+    "winston": "^3.17.0",
+    "zod": "^3.24.0",
+    "node-telegram-bot-api": "^0.66.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/node-telegram-bot-api": "^0.64.7",
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "eslint": "^9.17.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^2.1.0",
+    "@vitest/coverage-v8": "^2.1.0"
+  },
+  "peerDependencies": {
+    "viem": "^2.0.0"
+  }
+}

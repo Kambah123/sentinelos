@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sentinelos.acp/schemas/liquidityOptimize.json",
+  "title": "SentinelOS ACP Service - Liquidity Position Optimizer",
+  "description": "Analyzes a Uniswap V3 LP position, computes an optimal tick range based on historical volatility, and executes a rebalance transaction. Prices volatility data, on-chain position inspection, and automated rebalancing into a tighter (or wider) fee-earning band.",
+  "type": "object",
+  "properties": {
+    "service": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "const": "liquidityOptimize",
+          "description": "Unique service identifier within the ACP registry."
+        },
+        "version": {
+          "const": "1.0.0",
+          "description": "Semantic version of the service implementation."
+        },
+        "provider": {
+          "const": "SentinelOS",
+          "description": "Service provider name."
+        }
+      },
+      "required": ["name", "version", "provider"]
+    },
+    "pricing": {
+      "type": "object",
+      "properties": {
+        "currency": {
+          "const": "USDC",
+          "description": "Settlement currency on Base (6 decimals)."
+        },
+        "amount": {
+          "const": "8.00",
+          "description": "Flat fee charged on every successful optimization execution. Pricing rationale: $5 covers on-chain gas for rebalancing + position approval overhead; $3 premium for volatility analysis modeling and optimal range computation. Volume-discounted to $6 for Platinum-tier agents.",
+          "type": "string"
+        },
+        "settlementChain": {
+          "const": "base",
+          "description": "Payment settled on Base mainnet."
+        }
+      },
+      "required": ["currency", "amount", "settlementChain"]
+    },
+    "input": {
+      "type": "object",
+      "properties": {
+        "lpNftId": {
+          "type": "string",
+          "description": "The Uniswap V3 Position Manager NFT token ID (uint256) representing the LP position to optimize.",
+          "pattern": "^[0-9]+$"
+        },
+        "targetFeeTier": {
+          "type": "number",
+          "description": "Desired Uniswap V3 fee tier in basis points. Must match a supported pool tier (e.g., 500 = 0.05%, 3000 = 0.3%, 10000 = 1%).",
+          "enum": [100, 500, 3000, 10000]
+        },
+        "maxSlippage": {
+          "type": "number",
+          "description": "Maximum acceptable slippage percentage during the rebalance swap step (e.g., 0.5 = 0.5%).",
+          "minimum": 0.01,
+          "maximum": 5.0
+        },
+        "volatilityLookbackDays": {
+          "type": "number",
+          "description": "Number of days of historical price data to use for volatility calculation. Defaults to 30.",
+          "minimum": 7,
+          "maximum": 90,
+          "default": 30
+        },
+        "widenRangeFactor": {
+          "type": "number",
+          "description": "Optional multiplier to widen the computed range. 1.0 = tight range, 2.0 = 2x wider. Defaults to 1.0.",
+          "minimum": 0.5,
+          "maximum": 5.0,
+          "default": 1.0
+        }
+      },
+      "required": ["lpNftId", "targetFeeTier", "maxSlippage"]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "txHash": {
+          "type": "string",
+          "description": "Transaction hash of the rebalance execution on Base.",
+          "pattern": "^0x[a-fA-F0-9]{64}$"
+        },
+        "success": {
+          "type": "boolean",
+          "description": "Whether the optimization and rebalance completed successfully."
+        },
+        "oldRange": {
+          "type": "object",
+          "properties": {
+            "tickLower": {
+              "type": "integer",
+              "description": "Previous lower tick bound of the LP position."
+            },
+            "tickUpper": {
+              "type": "integer",
+              "description": "Previous upper tick bound of the LP position."
+            }
+          },
+          "required": ["tickLower", "tickUpper"]
+        },
+        "newRange": {
+          "type": "object",
+          "properties": {
+            "tickLower": {
+              "type": "integer",
+              "description": "New optimized lower tick bound."
+            },
+            "tickUpper": {
+              "type": "integer",
+              "description": "New optimized upper tick bound."
+            }
+          },
+          "required": ["tickLower", "tickUpper"]
+        },
+        "impermanentLossReduction": {
+          "type": "number",
+          "description": "Estimated percentage reduction in impermanent loss exposure after rebalancing (e.g., 23.5 = 23.5% reduction).",
+          "minimum": 0
+        },
+        "estimatedAprImprovement": {
+          "type": "number",
+          "description": "Projected APR improvement from tighter range concentration (percentage points)."
+        },
+        "gasUsed": {
+          "type": "string",
+          "description": "Gas consumed by the rebalance transaction (wei)."
+        },
+        "rebalanceTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "ISO 8601 timestamp of rebalance execution."
+        }
+      },
+      "required": ["txHash", "success", "oldRange", "newRange", "impermanentLossReduction"]
+    }
+  },
+  "required": ["service", "pricing", "input", "output"],
+  "examples": [
+    {
+      "summary": "Optimize a 0.3% WBTC/USDC LP position",
+      "input": {
+        "lpNftId": "892341",
+        "targetFeeTier": 3000,
+        "maxSlippage": 0.5,
+        "volatilityLookbackDays": 30,
+        "widenRangeFactor": 1.0
+      },
+      "output": {
+        "txHash": "0x3a4f8c2d9e1b0a7f6c5d4e3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a1908f7",
+        "success": true,
+        "oldRange": { "tickLower": -887220, "tickUpper": 887220 },
+        "newRange": { "tickLower": 45120, "tickUpper": 52340 },
+        "impermanentLossReduction": 34.2,
+        "estimatedAprImprovement": 12.5,
+        "gasUsed": "285000",
+        "rebalanceTimestamp": "2025-01-15T14:32:18Z"
+      }
+    },
+    {
+      "summary": "Wide-range stablecoin pair rebalance",
+      "input": {
+        "lpNftId": "1050422",
+        "targetFeeTier": 500,
+        "maxSlippage": 0.1,
+        "volatilityLookbackDays": 14,
+        "widenRangeFactor": 2.0
+      },
+      "output": {
+        "txHash": "0x7e8d9f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e",
+        "success": true,
+        "oldRange": { "tickLower": -100, "tickUpper": 100 },
+        "newRange": { "tickLower": -400, "tickUpper": 400 },
+        "impermanentLossReduction": 8.5,
+        "estimatedAprImprovement": 2.1,
+        "gasUsed": "198000",
+        "rebalanceTimestamp": "2025-01-15T09:15:42Z"
+      }
+    },
+    {
+      "summary": "Failed rebalance due to excessive slippage",
+      "input": {
+        "lpNftId": "720156",
+        "targetFeeTier": 10000,
+        "maxSlippage": 0.05,
+        "volatilityLookbackDays": 60,
+        "widenRangeFactor": 1.5
+      },
+      "output": {
+        "txHash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "success": false,
+        "oldRange": { "tickLower": 12000, "tickUpper": 28000 },
+        "newRange": { "tickLower": 12000, "tickUpper": 28000 },
+        "impermanentLossReduction": 0,
+        "estimatedAprImprovement": 0,
+        "gasUsed": "0",
+        "rebalanceTimestamp": "2025-01-15T18:45:03Z"
+      }
+    }
+  ]
+}
